@@ -1,6 +1,6 @@
 # ChargeGrid
 
-[Open the live demo](https://chargegrid-techmannih.vercel.app/)
+[Open the live demo](https://chargegrid-78.vercel.app/)
 
 A four-charger EV station simulator built with Java 21, Spring Boot, Spring Data JPA, H2, React and TypeScript. Reserve an available charger, start a session and print a simulated bill.
 
