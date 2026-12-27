@@ -56,6 +56,20 @@ class BookingTest {
         assertThrows(ResponseStatusException.class, () -> service.update(id, "advance"));
     }
 
+    @Test void publicDemoKeepsReservationsOutOfSharedHistory() {
+        BookingController controller = new BookingController(service);
+        controller.demo = true;
+        var command = new BookingController.Request(2, "CAR7", new java.util.ArrayList<>());
+        var car = controller.reserve(command);
+        car.id = 7L;
+        command.active().add(car);
+        assertThrows(ResponseStatusException.class, () -> controller.reserve(command));
+        controller.change(7, "start", command);
+        controller.change(7, "advance", command);
+        assertEquals(6600, controller.change(7, "stop", command).getBillPaise());
+        assertTrue(controller.station().bookings().isEmpty());
+    }
+
     @Test void rejectBadInput() {
         assertThrows(ResponseStatusException.class, () -> service.reserve(5, "CAR4"));
         assertThrows(ResponseStatusException.class, () -> service.reserve(1, "   "));

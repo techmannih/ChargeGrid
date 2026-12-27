@@ -28,7 +28,8 @@ type Booking = {
   created: string;
   status: "RESERVED" | "CHARGING" | "COMPLETED" | "CANCELLED";
 };
-type Station = { powerKw: number[]; rate: number; bookings: Booking[] };
+type Station = { powerKw: number[]; rate: number; bookings: Booking[]; demo?: boolean };
+const storageKey = "chargegrid.demo.v1";
 const labels = {
   RESERVED: "Reserved",
   CHARGING: "Charging",
@@ -58,9 +59,9 @@ function App() {
   const billDialog = useRef<HTMLDialogElement>(null);
   async function load() {
     try {
-      const r = await fetch("/api/bookings");
-      if (!r.ok) throw Error();
-      update(await r.json());
+      const seed: Station = await fetch("/api/bookings").then((r) => r.json());
+      const saved = seed.demo && localStorage.getItem(storageKey);
+      update(saved ? { ...seed, bookings: JSON.parse(saved) } : seed);
       setError("");
     } catch {
       setError("Could not load chargers. Check the Java server and refresh.");
@@ -82,15 +83,30 @@ function App() {
       const r = await fetch("/api/bookings" + path, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
+        body: JSON.stringify(site.demo ? { ...body, active } : body),
       });
       const result = await r.json();
       if (!r.ok) {
         setError(result.error || "Check the details and try again.");
         return;
       }
+      if (site.demo) {
+        result.id ??= (site.bookings[0]?.id ?? 0) + 1;
+        const bookings = [result, ...site.bookings.filter((b) => b.id !== result.id)].sort(
+          (a, b) => b.id - a.id,
+        );
+        const recent = bookings
+          .filter((b) => b.status === "CANCELLED" || b.status === "COMPLETED")
+          .slice(0, 100);
+        const snapshot = bookings.filter(
+          (b) => b.status === "RESERVED" || b.status === "CHARGING" || recent.includes(b),
+        );
+        localStorage.setItem(storageKey, JSON.stringify(snapshot));
+        update({ ...site, bookings: snapshot });
+      } else {
+        await load();
+      }
       bookingDialog.current?.close();
-      await load();
       if (result.status === "COMPLETED") showBill(result);
     } catch {
       setError("Could not reach the station. Refresh to check your session.");
@@ -253,7 +269,9 @@ function App() {
         </section>
         <div className="row sectionTitle">
           <h2>Session history</h2>
-          <small>{history.length} {history.length === 1 ? "session" : "sessions"}</small>
+          <small>
+            {history.length} {history.length === 1 ? "session" : "sessions"}
+          </small>
         </div>
         <section className="panel history">
           <div className="session headings">
@@ -287,7 +305,31 @@ function App() {
           ))}
         </section>
         <footer>
-          Demo station · All sessions and bills are simulated. No payments are collected.
+          Demo station · No payments are collected.{" "}
+          {site.demo && (
+            <>
+              History is saved in this browser.{" "}
+              <button
+                onClick={() => {
+                  if (confirm("Clear your saved sessions and restore the demo station?")) {
+                    localStorage.removeItem(storageKey);
+                    location.reload();
+                  }
+                }}
+              >
+                Reset demo
+              </button>
+            </>
+          )}
+          {site.demo && (
+            <>
+              {" "}
+              ·{" "}
+              <a href="https://github.com/techmannih/ChargeGrid" rel="noreferrer" target="_blank">
+                Source on GitHub
+              </a>
+            </>
+          )}
         </footer>
       </main>
       <dialog ref={bookingDialog} onClose={() => setError("")}>
@@ -298,7 +340,8 @@ function App() {
           </button>
         </div>
         <p>
-          {site.powerKw[charger - 1]} kW · ₹{site.rate}/kWh · Starts when you connect
+          {site.powerKw[charger - 1]} kW · ₹{site.rate}/kWh ·{" "}
+          {site.demo ? "Use a fictional vehicle ID." : "Starts when you connect"}
         </p>
         {error && <div className="error">{error}</div>}
         <form onSubmit={reserve}>

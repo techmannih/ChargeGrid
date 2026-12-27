@@ -24,6 +24,10 @@ public class BookingService {
 
     // One local server handles reservations one at a time.
     public synchronized Booking reserve(int charger, String vehicle) {
+        return bookings.save(prepare(charger, vehicle, list()));
+    }
+
+    static Booking prepare(int charger, String vehicle, List<Booking> currentBookings) {
         if (charger < 1 || charger > POWER_KW.size()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Select a charger.");
         }
@@ -31,17 +35,21 @@ public class BookingService {
         if (!plate.matches("[A-Z0-9]{4,16}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use 4–16 letters or digits for the vehicle ID.");
         }
-        for (Booking current : list()) {
+        for (Booking current : currentBookings) {
             if (current.status == COMPLETED || current.status == CANCELLED) continue;
             if (current.charger == charger) throw conflict("Charger already in use.");
             if (current.vehicle.equals(plate)) throw conflict("This vehicle already has an active booking.");
         }
-        return bookings.save(new Booking(charger, plate, POWER_KW.get(charger - 1), RATE));
+        return new Booking(charger, plate, POWER_KW.get(charger - 1), RATE);
     }
 
     public synchronized Booking update(long id, String action) {
         Booking booking = bookings.findById(id).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Booking not found."));
+        return bookings.save(apply(booking, action));
+    }
+
+    static Booking apply(Booking booking, String action) {
         switch (action) {
             case "start" -> {
                 if (booking.status != RESERVED) throw conflict("Reserve the charger before starting.");
@@ -61,10 +69,10 @@ public class BookingService {
             }
             default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Unknown action.");
         }
-        return bookings.save(booking);
+        return booking;
     }
 
-    private ResponseStatusException conflict(String message) {
+    private static ResponseStatusException conflict(String message) {
         return new ResponseStatusException(HttpStatus.CONFLICT, message);
     }
 }
