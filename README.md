@@ -1,8 +1,14 @@
 # ChargeGrid
 
+[Open the live demo](https://chargegrid-techmannih.vercel.app/)
+
 A four-charger EV station simulator built with Java 21, Spring Boot, Spring Data JPA, H2, React and TypeScript. Reserve an available charger, start a session and print a simulated bill.
 
 ![ChargeGrid dashboard](preview.png)
+
+## Public demo
+
+The public demo runs the React interface and Spring Boot API together on Vercel. The Java service checks availability, validates session changes and calculates bills. Each browser keeps its own active sessions and latest 100 finished or cancelled bookings. Use fictional vehicle IDs. Choose **Reset demo** to restore the starter station.
 
 ## Run locally
 
@@ -33,9 +39,8 @@ Open `src/main/java/dev/chargegrid`.
 - `POST /api/bookings` accepts a charger number and a vehicle ID.
 - `POST /api/bookings/{id}/{action}` accepts start, advance, stop or cancel. Send an empty JSON object with the JSON content type.
 
-Run `mvn test` with JDK 21 for the six JUnit tests. They use a separate in-memory database. For live UI edits, keep the backend running and run `cd web && npm run dev` in a second terminal. Open [Vite](http://127.0.0.1:5174).
+Run `mvn test` with JDK 21 for the seven JUnit tests. They use a separate in-memory database. For live UI edits, keep the backend running and run `cd web && npm run dev` in a second terminal. Open [Vite](http://127.0.0.1:5174).
 
-## Interview demo
+## Example walkthrough
 
 Explain why an active booking must be unique for both the port and vehicle. Demonstrate a rejected booking, release the port, then show how time and power determine the final bill.
-
